@@ -29,6 +29,7 @@ Dự án Android ở `android/` (vỏ WebView, chép `www/` vào assets khi buil
 - `www/style.css`, `www/index.html`: giao diện.
 
 ## Trên GitHub
+- Repo: https://github.com/haianhhadang-collab/lumi-duong-bay-anh-sang · tải APK ở mục Releases.
 - `.github/workflows/build-apk.yml`: mỗi lần đẩy lên nhánh `main` thì GitHub Actions tự build APK (tải ở tab Actions → Artifacts → `Lumi-apk`). Gắn tag `v*` (ví dụ `v1.0`) thì APK được đính vào mục Releases.
-- `.github/workflows/pages.yml`: đưa bản web (`www/`) lên GitHub Pages, chơi ngay trên trình duyệt điện thoại tại `https://<tên-tài-khoản>.github.io/<tên-repo>/`.
+- `.github/workflows/pages.yml`: đưa bản web (`www/`) lên GitHub Pages, chơi ngay trên trình duyệt điện thoại tại https://haianhhadang-collab.github.io/lumi-duong-bay-anh-sang/.
 - APK build trên GitHub ký bằng khóa debug của máy chủ GitHub, khác khóa của máy nhà: muốn cài đè lên bản cũ build ở máy nhà thì gỡ bản cũ trước.
