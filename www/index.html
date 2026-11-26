@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0820">
+<title>Lumi – Đường bay ánh sáng</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<canvas id="world"></canvas>
+<div id="flash"></div>
+
+<!-- Màn hình chính -->
+<section id="scr-home" class="screen active">
+  <div class="title-block">
+    <div class="logo">L<span>u</span>mi</div>
+    <div class="subtitle">Đường bay ánh sáng</div>
+    <svg class="orn" viewBox="0 0 320 14" aria-hidden="true"><path d="M0 7H140M180 7H320"/><path d="M160 1l6 6-6 6-6-6z"/><circle cx="146" cy="7" r="1.6"/><circle cx="174" cy="7" r="1.6"/></svg>
+    <p class="tag">Dẫn đốm sáng Lumi bay qua khu rừng, lách vào cổng mang đúng từ tiếng Anh.</p>
+  </div>
+  <nav class="menu" id="home-menu">
+    <button data-act="start" class="sel">Bắt đầu bay</button>
+    <button data-act="help">Cách chơi</button>
+    <button data-act="settings">Cài đặt</button>
+  </nav>
+  <div class="home-foot"><span id="home-stars">✦ 0</span><span class="sep">·</span><span id="home-best">Kỷ lục bay mãi: 0</span></div>
+</section>
+
+<!-- Chọn chủ đề -->
+<section id="scr-topics" class="screen">
+  <header class="bar">
+    <button class="back" data-act="home" aria-label="Quay lại">
+      <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>Quay lại</span>
+    </button>
+    <h2>Chọn khu rừng</h2>
+    <div class="bar-right" id="topic-stars">✦ 0</div>
+  </header>
+  <div class="opts">
+    <div class="seg" id="seg-mode">
+      <button data-v="journey">Hành trình <small>15 cổng · tối đa 3 sao</small></button>
+      <button data-v="endless">Bay mãi <small>đến khi hết ánh sáng</small></button>
+    </div>
+    <div class="seg" id="seg-dir">
+      <button data-v="vi2en">Nghĩa → Từ <small>thấy tiếng Việt</small></button>
+      <button data-v="en2vi">Từ → Nghĩa <small>thấy tiếng Anh</small></button>
+      <button data-v="listen">Nghe → Từ <small>chỉ nghe đọc</small></button>
+    </div>
+  </div>
+  <div class="grid" id="topic-grid"></div>
+</section>
+
+<!-- Giao diện khi chơi -->
+<section id="hud" class="hidden">
+  <div class="hud-left">
+    <div class="lives" id="lives"></div>
+    <div class="prog" id="prog"><div class="prog-line"><i id="prog-fill"></i></div><span id="prog-text">0/15</span></div>
+  </div>
+  <div class="card" id="card">
+    <div class="card-orn top"></div>
+    <div class="card-ask" id="card-ask">Chọn từ tiếng Anh</div>
+    <div class="card-main"><span class="card-emoji" id="card-emoji"></span><span class="card-word" id="card-word"></span></div>
+    <div class="card-sub" id="card-sub"></div>
+    <div class="card-orn bottom"></div>
+  </div>
+  <div class="hud-right">
+    <div class="score"><span id="score">0</span><small>điểm</small></div>
+    <div class="streak" id="streak">chuỗi ×0</div>
+    <button class="icon-btn" id="btn-pause" aria-label="Tạm dừng"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  </div>
+  <div class="chips" id="chips">
+    <button class="chip" data-lane="0"></button>
+    <button class="chip" data-lane="1"></button>
+    <button class="chip" data-lane="2"></button>
+  </div>
+  <div class="toast" id="toast"></div>
+  <div class="biome" id="biome"></div>
+</section>
+
+<!-- Kết quả -->
+<section id="scr-result" class="screen">
+  <div class="result">
+    <div class="res-kicker" id="res-kicker">Hành trình · Trái cây</div>
+    <h2 id="res-title">Ánh sáng vẫn rực rỡ</h2>
+    <div class="res-stars" id="res-stars"></div>
+    <svg class="orn" viewBox="0 0 320 14" aria-hidden="true"><path d="M0 7H140M180 7H320"/><path d="M160 1l6 6-6 6-6-6z"/><circle cx="146" cy="7" r="1.6"/><circle cx="174" cy="7" r="1.6"/></svg>
+    <div class="res-stats">
+      <div><b id="res-score">0</b><span>điểm</span></div>
+      <div><b id="res-acc">0/0</b><span>trả lời đúng</span></div>
+      <div><b id="res-streak">0</b><span>chuỗi dài nhất</span></div>
+    </div>
+    <div class="res-words" id="res-words-wrap">
+      <h3>Từ cần ôn lại</h3>
+      <ul id="res-words"></ul>
+    </div>
+    <div class="res-btns">
+      <button class="btn-glow" data-act="again">Bay lại</button>
+      <button class="btn-line" data-act="topics">Chọn khu rừng khác</button>
+      <button class="btn-line" data-act="home">Màn chính</button>
+    </div>
+  </div>
+</section>
+
+<!-- Tạm dừng -->
+<div class="overlay" id="ov-pause">
+  <div class="panel">
+    <h2>Tạm nghỉ</h2>
+    <nav class="menu">
+      <button data-act="resume" class="sel">Bay tiếp</button>
+      <button data-act="again">Bay lại từ đầu</button>
+      <button data-act="topics">Chọn khu rừng khác</button>
+    </nav>
+  </div>
+</div>
+
+<!-- Cách chơi -->
+<div class="overlay" id="ov-help">
+  <div class="panel wide">
+    <h2>Cách chơi</h2>
+    <ol class="help">
+      <li><b>Đọc thẻ ở trên cùng.</b> Thẻ cho nghĩa tiếng Việt (hoặc từ tiếng Anh, hoặc đọc to từ cho bé nghe).</li>
+      <li><b>Lái Lumi sang làn có từ đúng</b> trước khi tới cổng ánh sáng. Ba từ của cổng cũng hiện ở hàng nút bên dưới thẻ.</li>
+      <li><b>Điều khiển:</b> phím ← → hoặc A D, phím 1 2 3; trên điện thoại vuốt trái phải, hay chạm vào một trong ba nút từ.</li>
+      <li><b>Đúng liên tiếp</b> thì chuỗi tăng, Lumi bay nhanh hơn, điểm cao hơn.</li>
+      <li><b>Sai làn</b> thì mất một cánh sáng (có 4 cánh), chuỗi về 0 và Lumi chậm lại. Hết cánh sáng là kết thúc.</li>
+      <li><b>Hành trình</b> có 15 cổng: không sai được 3 sao, sai 1–2 lần được 2 sao, về đích được 1 sao.</li>
+    </ol>
+    <button class="btn-glow" data-act="close">Đã hiểu</button>
+  </div>
+</div>
+
+<!-- Cài đặt -->
+<div class="overlay" id="ov-settings">
+  <div class="panel">
+    <h2>Cài đặt</h2>
+    <div class="toggles">
+      <label><span>Nhạc nền</span><input type="checkbox" data-set="music"><i></i></label>
+      <label><span>Âm thanh hiệu ứng</span><input type="checkbox" data-set="sfx"><i></i></label>
+      <label><span>Đọc to từ tiếng Anh</span><input type="checkbox" data-set="voice"><i></i></label>
+      <label><span>Hiện ba từ dưới thẻ</span><input type="checkbox" data-set="chips"><i></i></label>
+      <label><span>Bắt đầu chậm hơn (bé nhỏ)</span><input type="checkbox" data-set="slow"><i></i></label>
+    </div>
+    <button class="btn-line small" data-act="reset">Xóa sao và kỷ lục</button>
+    <button class="btn-glow" data-act="close">Xong</button>
+  </div>
+</div>
+
+<script src="words.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
