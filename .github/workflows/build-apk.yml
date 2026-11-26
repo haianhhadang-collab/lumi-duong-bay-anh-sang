@@ -18,7 +18,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
+      # máy chủ ubuntu-latest có sẵn Android SDK (ANDROID_HOME), Gradle tự tải phần còn thiếu
       - name: Build APK
         working-directory: android
         run: |
