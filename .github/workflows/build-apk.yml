@@ -18,6 +18,15 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      # Ký bằng một khóa cố định (khóa debug của máy nhà, lưu trong secret) để bản mới cài đè được bản cũ, giữ tiến độ.
+      # Không có secret thì dừng, tránh phát hành APK ký khóa ngẫu nhiên.
+      - name: Fixed signing key
+        env:
+          KS: ${{ secrets.LUMI_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS" ]; then echo "::error::Thiếu secret LUMI_DEBUG_KEYSTORE_B64"; exit 1; fi
+          mkdir -p ~/.android
+          echo "$KS" | base64 -d > ~/.android/debug.keystore
       # máy chủ ubuntu-latest có sẵn Android SDK (ANDROID_HOME), Gradle tự tải phần còn thiếu
       - name: Build APK
         working-directory: android
