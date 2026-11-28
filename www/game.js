@@ -720,7 +720,8 @@
   }
   var FONT = "Quicksand, 'Segoe UI', sans-serif", EMOJI_FONT = "'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif";
   function drawGate(g, z) {
-    var a = fadeIn(z) * clamp((z - 2.4) / (Z_PLAYER - 2.4), 0, 1), fa = fogAmt(z), W = PATH_HALF - 0.15, i, p;
+    var LN = g.lx || LANES, PW = g.pw || PLATE_W; // mỗi cổng giữ số làn lúc sinh ra (Bay mãi có thể đổi số làn giữa ván)
+    var a = fadeIn(z) * clamp((z - 2.4) / (Z_PLAYER - 2.4), 0, 1), fa = fogAmt(z), W = (g.half || PATH_HALF) - 0.15, i, p;
     if (a < 0.02) return;
     var col = g.result === "ok" ? [255, 226, 150] : g.result === "bad" ? [255, 140, 170] : P.rim, s0 = proj(0, 0, z).s;
     for (var pass = 0; pass < 3; pass++) {
@@ -740,9 +741,9 @@
       drawGlow(i % 3 === 1 ? P.accent : col, q.x, q.y, q.s * 0.35, a * (0.6 + 0.4 * Math.sin(S.t * 3 + i)));
     }
     ctx.globalCompositeOperation = "source-over";
-    for (i = 0; i < NL; i++) {
-      var c = proj(LANES[i], PLATE_Y, z), s = c.s, w = PLATE_W * s, h = PLATE_H * s;
-      var top = proj(LANES[i], 3.9 + 0.9 * (1 - Math.pow(LANES[i] / W, 2)), z), gone = g.off.indexOf(i) >= 0;
+    for (i = 0; i < LN.length; i++) {
+      var c = proj(LN[i], PLATE_Y, z), s = c.s, w = PW * s, h = PLATE_H * s;
+      var top = proj(LN[i], 3.9 + 0.9 * (1 - Math.pow(LN[i] / W, 2)), z), gone = g.off.indexOf(i) >= 0;
       var state = g.result ? (i === g.correct ? "ok" : i === g.chosen ? "bad" : "dim") : gone ? "dim" : "idle";
       var pc = state === "ok" ? [255, 226, 150] : state === "bad" ? [255, 130, 160] : P.rim;
       var al = a * (state === "dim" ? 0.35 : 1);
@@ -1017,7 +1018,7 @@
       total: mode === "level" ? N : 1e9, need: mode === "level" ? needFor(N, tier) : 0, extra: 0,
       pool: pool, byLv: { 1: [], 2: [], 3: [] }, decks: { 1: [], 2: [], 3: [] }, lives: LIVES,
       score: 0, streak: 0, bestStreak: 0, correct: 0, wrong: 0, asked: 0, missed: [], cur: null, ended: false, endTimer: 0, last: null,
-      shield: false, magnet: 0, dbl: 0, slowG: 0, starsGot: 0, storms: 0
+      shield: false, magnet: 0, dbl: 0, slowG: 0, starsGot: 0, storms: 0, phase: ti
     };
     pool.forEach(function (w) { G.byLv[w.lv].push(w); });
     setLanes(tier.lanes);
@@ -1041,9 +1042,21 @@
 
   // độ khó của câu thứ i: 40% đầu dễ, 32% sau trung bình, phần còn lại khó (bài 25 câu: 10 – 8 – 7)
   function levelFor(i) {
-    var N = G.mode === "level" ? G.N : 25;
-    if (i >= N) return G.mode === "level" ? 3 : [1, 2, 2, 3, 3, 3][rndInt(6)];
-    return i < Math.round(N * 0.4) ? 1 : i < Math.round(N * 0.72) ? 2 : 3;
+    if (G.mode === "level") { var N = G.N; if (i >= N) return 3; return i < Math.round(N * 0.4) ? 1 : i < Math.round(N * 0.72) ? 2 : 3; }
+    // Bay mãi: từ khó dần theo cấp đang bay; lên Khó rồi thì lẫn thêm ít từ trung bình cho đỡ nản
+    var p = endlessPhase(i);
+    return p === 0 ? 1 : p === 1 ? 2 : i >= ENDLESS_UP[1] + 7 && Math.random() < 0.25 ? 2 : 3;
+  }
+  // Bay mãi tự lên cấp: 10 câu đầu Dễ (3 làn), 8 câu sau Trung bình (4 làn), từ câu 19 Khó (5 làn).
+  // Chọn cấp Trung bình hay Khó ở màn chọn chặng thì bắt đầu luôn từ cấp đó.
+  var ENDLESS_UP = [10, 18];
+  function endlessPhase(i) { return Math.max(G.tierIx, i < ENDLESS_UP[0] ? 0 : i < ENDLESS_UP[1] ? 1 : 2); }
+  function changeLanes(n) {
+    var rel = NL > 1 ? S.lane / (NL - 1) : 0.5;
+    setLanes(n);
+    S.lane = clamp(Math.round(rel * (n - 1)), 0, n - 1);
+    S.things = S.things.filter(function (o) { return o.lane < n; });
+    buildChips();
   }
   function nextWord() {
     var want = levelFor(G.asked), order = want === 1 ? [1, 2, 3] : want === 2 ? [2, 1, 3] : [3, 2, 1], L = 1;
@@ -1073,10 +1086,20 @@
     return out;
   }
   function spawnGate(first) {
+    if (G.mode === "endless" && !first) {
+      var ph = endlessPhase(G.asked);
+      if (ph !== G.phase) {
+        G.phase = ph; changeLanes(TIERS[ph].lanes);
+        addScore(TIERS[ph].bonus / 2);
+        Snd.power(); flash("rgba(255,226,150,0.22)");
+        setTimeout(function () { if (G && !G.ended) banner("Lên cấp " + TIERS[ph].vi + " · " + TIERS[ph].lanes + " làn", false); }, 1500); // để tên vùng, giờ trong ngày hiện trước
+        pop("Lên cấp! +" + TIERS[ph].bonus / 2, [255, 226, 150]);
+      }
+    }
     var w = nextWord(), opts = shuffle([w].concat(distractors(w, NL - 1)));
     var lead = first ? 46 : clamp(40 + (S.targetSpeed - 7) * 1.2, 40, 54);
     var g = {
-      d: S.dist + Z_PLAYER + lead, word: w, opts: opts, correct: opts.indexOf(w), chosen: -1, result: null, hot: S.lane, off: [],
+      d: S.dist + Z_PLAYER + lead, word: w, opts: opts, correct: opts.indexOf(w), chosen: -1, result: null, hot: S.lane, off: [], lx: LANES.slice(), pw: PLATE_W, half: PATH_HALF,
       labels: opts.map(function (o) { return G.dir === "en2vi" ? o.vi : o.en; })
     };
     S.gates.push(g);
@@ -1093,7 +1116,7 @@
     var base = S.dist + Z_PLAYER, used = [];
     function put(kind, lane, f) { S.things.push({ d: base + lead * f, lane: lane, x: LANES[lane], kind: kind, age: 0, ph: Math.random() * 6, done: false, hit: false }); }
     function freeLane() { var c = []; for (var i = 0; i < NL; i++) if (used.indexOf(i) < 0) c.push(i); return c.length ? c[rndInt(c.length)] : rndInt(NL); }
-    var obsP = G.mode === "level" ? [0.22, 0.28, 0.34][G.tierIx] : 0.3;
+    var obsP = [0.22, 0.28, 0.34][G.mode === "level" ? G.tierIx : G.phase];
     if (G.asked >= 2 && Math.random() < obsP) { var ol = rndInt(NL); put("storm", ol, rnd(0.5, 0.6)); used.push(ol); }
     if (Math.random() < 0.55) { var sl = freeLane(), n = 3 + rndInt(3); used.push(sl); for (var i = 0; i < n; i++) put(i === n - 1 && Math.random() < 0.3 ? "gem" : "star", sl, 0.62 + i * 0.045); }
     if (Math.random() < 0.4) put(pickPower(), freeLane(), rnd(0.66, 0.8));
@@ -1267,12 +1290,15 @@
     $("goal").style.display = lvl ? "" : "none";
     $("prog").style.display = lvl ? "" : "none";
     $("score-need").style.display = lvl ? "" : "none";
+    buildChips();
+    hudUpdate();
+    showQuestion(G.cur, true);
+  }
+  function buildChips() {
     var ch = $("chips"); ch.innerHTML = ""; ch.className = "chips n" + NL;
     for (var c = 0; c < NL; c++) { var b = document.createElement("button"); b.className = "chip"; b.dataset.lane = c; ch.appendChild(b); }
     ch.classList.toggle("off", !SET.chips);
     $("hud").dataset.lanes = NL;
-    hudUpdate();
-    showQuestion(G.cur, true);
   }
   function hudUpdate() {
     if (!G) return;
@@ -1375,10 +1401,11 @@
       if (newBest) d.best[bkey] = G.score;
       d.bank += G.score;
       bankMsg = "+" + G.score + " ❖ điểm tích lũy";
+      cond.push("✈ Bay tới cấp " + TIERS[G.phase].vi + " (" + TIERS[G.phase].lanes + " làn) · " + G.asked + " cổng");
       title = newBest && G.score > 0 ? "Kỷ lục mới!" : "Kết thúc chuyến bay";
     }
     Store.save();
-    $("res-kicker").textContent = (G.mode === "level" ? "Cấp " + G.tier.vi + " · Bài " + (G.stageIx + 1) : "Bay mãi · " + G.tier.vi) + " · " + t.vi + " · " + dirName(G.dir);
+    $("res-kicker").textContent = (G.mode === "level" ? "Cấp " + G.tier.vi + " · Bài " + (G.stageIx + 1) : "Bay mãi · " + (G.phase > G.tierIx ? G.tier.vi + " → " + TIERS[G.phase].vi : G.tier.vi)) + " · " + t.vi + " · " + dirName(G.dir);
     $("res-title").textContent = title;
     $("res-stars").innerHTML = G.mode === "level" ? starsHtml(stars) : "";
     $("res-cond").innerHTML = cond.map(function (c) { return "<div class='" + (c[0] === "✓" ? "ok" : c[0] === "✗" ? "no" : "info") + "'>" + c + "</div>"; }).join("");
@@ -1428,7 +1455,11 @@
     var lvl = SET.mode === "level";
     segSet("seg-mode", SET.mode); segSet("seg-dir", SET.dir); segSet("seg-tier", String(SET.tier));
     var tb = $("seg-tier").children;
-    for (var i = 0; i < tb.length; i++) tb[i].classList.toggle("locked", lvl && !stageOpen(i, 0));
+    for (var i = 0; i < tb.length; i++) {
+      tb[i].classList.toggle("locked", lvl && !stageOpen(i, 0));
+      tb[i].querySelector("small").textContent = lvl ? TIERS[i].lanes + " làn · đạt " + Math.round(TIERS[i].thr * 100) + "%" : i < 2 ? "bắt đầu " + TIERS[i].lanes + " làn" : "5 làn ngay";
+    }
+    $("mode-note").style.display = lvl ? "none" : "";
     $("topic-bank").textContent = "❖ " + Store.d.bank;
     // 4 bài của cấp đang chọn
     var st = $("stages"); st.innerHTML = ""; st.style.display = lvl ? "" : "none";

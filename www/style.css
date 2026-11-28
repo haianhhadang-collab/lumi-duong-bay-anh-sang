@@ -302,3 +302,5 @@ button:focus:not(:focus-visible) { outline: none; }
 /* nút tạm dừng nằm cạnh khối điểm, không đè lên thẻ câu hỏi */
 .hud-right { padding-right: 50px; min-height: 44px; }
 .hud-right .icon-btn { position: absolute; right: 0; top: 2px; margin-top: 0; }
+
+.mode-note{margin:4px auto 10px;max-width:640px;padding:8px 12px;border-radius:12px;background:rgba(6,12,30,.55);border:1px solid rgba(180,220,255,.22);color:#dbeaff;font-size:.86rem;line-height:1.4;text-align:center}
