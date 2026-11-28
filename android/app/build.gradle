@@ -14,7 +14,21 @@ android {
         versionName "2.1"
     }
 
+    // Khóa ký cố định: khóa debug của máy nhà. Trên GitHub Actions, workflow giải mã secret ra tệp và chỉ đường qua LUMI_KEYSTORE.
+    // Giữ một khóa thì bản mới cài đè được bản cũ, không mất tiến độ của bé.
+    signingConfigs {
+        fixed {
+            storeFile file(System.getenv("LUMI_KEYSTORE") ?: (System.getProperty("user.home") + "/.android/debug.keystore"))
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig signingConfigs.fixed
+        }
         release {
             minifyEnabled false
         }

@@ -25,8 +25,8 @@ jobs:
           KS: ${{ secrets.LUMI_DEBUG_KEYSTORE_B64 }}
         run: |
           if [ -z "$KS" ]; then echo "::error::Thiếu secret LUMI_DEBUG_KEYSTORE_B64"; exit 1; fi
-          mkdir -p ~/.android
-          echo "$KS" | base64 -d > ~/.android/debug.keystore
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/lumi.keystore"
+          echo "LUMI_KEYSTORE=$RUNNER_TEMP/lumi.keystore" >> "$GITHUB_ENV"
       # máy chủ ubuntu-latest có sẵn Android SDK (ANDROID_HOME), Gradle tự tải phần còn thiếu
       - name: Build APK
         working-directory: android
@@ -34,6 +34,12 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --console=plain
           cp app/build/outputs/apk/debug/app-debug.apk ../Lumi.apk
+      # Chắc chắn APK mang đúng khóa cố định (dấu SHA-256 của chứng chỉ khóa máy nhà)
+      - name: Check signing key
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "${BT}apksigner" verify --print-certs Lumi.apk | tee /tmp/cert.txt
+          grep -q "SHA-256 digest: 26517d3cf5b5603f9a9aeb458817b55b92b399e695a76ff4f7fd9d98e4ba87ab" /tmp/cert.txt || { echo "::error::APK không ký bằng khóa cố định"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: Lumi-apk
